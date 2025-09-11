@@ -2,109 +2,663 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Word Number Translator</title>
+  <title>Word Explorer</title>
   <style>
-    :root {
-      --bg-light: #f8f9fa;
-      --text-light: #212529;
-      --card-light: #ffffff;
-      --bg-dark: #1e1e2f;
-      --text-dark: #f8f9fa;
-      --card-dark: #2a2a40;
-      --primary: #6c63ff;
-      --error: #ff4d6d;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
     body {
       margin: 0;
-      font-family: 'Segoe UI', sans-serif;
+      height: 100vh;
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
-      min-height: 100vh;
-      transition: background 0.3s, color 0.3s;
-      padding: 10px;
-    }
-
-    .container {
-      width: 90%;
-      max-width: 400px;
-      padding: 25px;
-      border-radius: 20px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
-      text-align: center;
-      transition: background 0.3s, color 0.3s;
-    }
-
-    h2 {
-      margin-bottom: 20px;
-      font-size: 1.7rem;
-    }
-
-    input {
-      width: 100%;
-      padding: 12px;
-      font-size: 18px;
-      border: 2px solid var(--primary);
-      border-radius: 10px;
-      outline: none;
-      text-align: center;
-      transition: 0.3s;
-    }
-
-    input:focus {
-      box-shadow: 0 0 8px var(--primary);
-    }
-
-    #result {
-      margin-top: 25px;
-      font-size: 20px;
-      font-weight: bold;
-      word-wrap: break-word;
-    }
-
-    .error {
-      color: var(--error);
-    }
-
-    .toggle-btn {
-      margin-top: 20px;
-      padding: 10px 18px;
-      font-size: 14px;
-      border: none;
-      border-radius: 8px;
+      background: #111; /* Night mode default */
+      font-family: 'Segoe UI', sans-serif;
+      color: #f5f5f5;
       cursor: pointer;
-      background: var(--primary);
-      color: white;
-      transition: background 0.3s;
+      overflow: hidden; /* prevent scroll bounce */
+    }
+    .container {
+      text-align: center;
+      max-width: 85%;
+      position: relative;
+    }
+    .word, .translation {
+      transition: transform 0.4s ease, opacity 0.4s ease;
+    }
+    .word {
+      font-size: 3rem;
+      font-weight: bold;
+      margin-bottom: 15px;
+      letter-spacing: 2px;
+      color: #6c63ff;
+    }
+    .translation {
+      font-size: 2rem;
+      opacity: 0.9;
+    }
+    .number {
+      font-size: 1rem;
+      margin-bottom: 10px;
+      opacity: 0.6;
+    }
+    .input-box {
+      margin-top: 25px;
+      display: flex;
+      justify-content: center;
+    }
+    input {
+      padding: 10px;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+      width: 140px;
+      text-align: center;
+    }
+    .hint {
+      position: absolute;
+      bottom: 15px;
+      font-size: 0.85rem;
+      opacity: 0.4;
+      user-select: none;
+    }
+    /* Page flip animations */
+    .slide-out-left { transform: translateX(-100%); opacity: 0; }
+    .slide-out-right { transform: translateX(100%); opacity: 0; }
+    .slide-in-left { transform: translateX(-100%); opacity: 0; }
+    .slide-in-right { transform: translateX(100%); opacity: 0; }
+    .slide-out-up { transform: translateY(-100%); opacity: 0; }
+    .slide-out-down { transform: translateY(100%); opacity: 0; }
+    .slide-in-up { transform: translateY(-100%); opacity: 0; }
+    .slide-in-down { transform: translateY(100%); opacity: 0; }
+    .active { transform: translate(0,0); opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="number" id="number"></div>
+    <div class="word active" id="word"></div>
+    <div class="translation active" id="translation"></div>
+  </div>
+
+  <div class="input-box">
+    <input type="number" id="inputNumber" placeholder="Enter number">
+  </div>
+
+  <div class="hint">(Tap/Swipe ⬅➡ for next/prev, ⬆⬇ also works)</div>
+
+  <script>
+    const wordList = {
+      1: { en: "Brusque", bn: "অভদ্র,অসভ্য,খারাপ" },
+2: { en: "Stringent", bn: "কঠোর,কড়া,কঠিন" },
+3: { en: "Competent", bn: "দক্ষ,পারদর্শী" },
+4: { en: "Scathing", bn: "তিক্ত,কঠোর,নিষ্ঠুর" },
+5: { en: "Debonair", bn: "আনন্দিত,ভদ্র,আত্মবিশ্বাসী" },
+6: { en: "Impudent", bn: "অভদ্র,বেহায়া,ধৃষ্ট" },
+7: { en: "Vehement", bn: "তীব্র,প্রচণ্ড,উত্তেজিত" },
+8: { en: "Instigate", bn: "উস্কানি,প্ররোচিত,উদ্দীপিত" },
+9: { en: "Detrimental", bn: "ক্ষতিকর,অপকারী" },
+10: { en: "Innocuous", bn: "নির্দোষ,অক্ষতিকর,ক্ষতিহীন" },
+11: { en: "Credulous", bn: "সহজবিশ্বাসী,নির্বোধ,অতিসরল" },
+12: { en: "Eminent", bn: "প্রসিদ্ধ,বিশিষ্ট,খ্যাতিমান" },
+13: { en: "Fabled", bn: "কিংবদন্তি,প্রবাদপ্রতিম,অলৌকিক" },
+14: { en: "Intrepid", bn: "অদম্য,নির্ভীক,সাহসী" },
+15: { en: "Apathy", bn: "অনাগ্রহ,উদাসীনতা,অনীহা" },
+16: { en: "Obliterate", bn: "মুছে ফেলা,ধ্বংস,নষ্ট" },
+17: { en: "Colossal", bn: "বিরাট,অসীম,বৃহৎ" },
+18: { en: "Inimical", bn: "শত্রুভাবাপন্ন,বিরূপ,অপ্রিয়" },
+19: { en: "Recondite", bn: "গভীর,দুর্বোধ্য,অজ্ঞাত" },
+20: { en: "Mirage", bn: "মরীচিকা,ভ্রান্তি,প্রতিচ্ছবি" },
+21: { en: "Ample", bn: "প্রচুর,প্রশস্ত,বৃহৎ" },
+22: { en: "Infringe", bn: "লঙ্ঘন,ভঙ্গ,অমান্য" },
+23: { en: "Recalcitrant", bn: "অবাধ্য,একগুঁয়ে,বিরোধী" },
+24: { en: "Magnanimous", bn: "উদার,মহৎ,সহৃদয়" },
+25: { en: "Rancorous", bn: "শত্রুতাপূর্ণ,ঘৃণাপূর্ণ,বিদ্বেষপূর্ণ" },
+26: { en: "Delicate", bn: "নাজুক,সূক্ষ্ম,সংবেদনশীল" },
+27: { en: "Belittle", bn: "তুচ্ছজ্ঞান,হেয়,অবমূল্যায়ন" },
+28: { en: "Jaundiced", bn: "পক্ষপাতদুষ্ট,ঈর্ষাপূর্ণ,অন্যায়ভাবে প্রভাবিত" },
+29: { en: "Pragmatic", bn: "বাস্তববাদী,কার্যকর,ব্যবহারিক" },
+30: { en: "Spartan", bn: "সাদাসিধা,সংযমী,কঠোর" },
+31: { en: "Amicable", bn: "বন্ধুত্বপূর্ণ,সৌহার্দ্যপূর্ণ" },
+32: { en: "Rebuff", bn: "প্রত্যাখ্যান,অস্বীকার,হেয়" },
+33: { en: "Censure", bn: "ভর্ত্সনা,নিন্দা,তিরস্কার" },
+34: { en: "Despise", bn: "ঘৃণা,অবজ্ঞা,তুচ্ছজ্ঞান" },
+35: { en: "Penchant", bn: "ঝোঁক,প্রবণতা,অভিরুচি" },
+36: { en: "Stagnation", bn: "অচলাবস্থা,স্থবিরতা,অগ্রগতিহীনতা" },
+37: { en: "Repeal", bn: "বাতিল,রদ,বিলোপ" },
+38: { en: "Omnipotent", bn: "সর্বশক্তিমান,অসীম ক্ষমতাশালী" },
+39: { en: "Transitory", bn: "ক্ষণস্থায়ী,অস্থায়ী,অল্পস্থায়ী" },
+40: { en: "Amiable", bn: "মিষ্টভাষী,সদয়,ভদ্র" },
+41: { en: "Perpetual", bn: "চিরস্থায়ী,অবিরাম,অবিচ্ছিন্ন" },
+42: { en: "Annul", bn: "বাতিল,নিরস্ত,রদ" },
+43: { en: "Sporadic", bn: "বিক্ষিপ্ত,অসংগত,অনিয়মিত" },
+44: { en: "Auspicious", bn: "শুভ,মঙ্গলজনক,সৌভাগ্যসূচক" },
+45: { en: "Impromptu", bn: "হঠাৎ,অপ্রস্তুত,আকস্মিক" },
+46: { en: "Despotic", bn: "স্বৈরাচারী,নির্মম,স্বৈরতান্ত্রিক" },
+47: { en: "Permissive", bn: "অনুমতিপ্রদানকারী,সহনশীল,শিথিল" },
+48: { en: "Burgeon", bn: "অঙ্কুরোদ্গম,বৃদ্ধি,প্রসার" },
+49: { en: "Hibernation", bn: "শীতনিদ্রা,অচলাবস্থা,অচেতনাবস্থা" },
+50: { en: "Inaugurate", bn: "উদ্বোধন,প্রবর্তন,আরম্ভ" },
+51: { en: "Periphery", bn: "প্রান্ত,সীমান্ত,চৌহদ্দি" },
+52: { en: "Dispute", bn: "বিবাদ,তর্ক,বিরোধ" },
+53: { en: "Evanescent", bn: "ক্ষণস্থায়ী,অস্থায়ী,অল্পস্থায়ী" },
+54: { en: "Venerate", bn: "সম্মান,শ্রদ্ধা,পূজা" },
+55: { en: "Malignant", bn: "অপকারী,ক্ষতিকর,অশুভ" },
+56: { en: "Tenuous", bn: "দুর্বল,অস্পষ্ট,অস্থিতিশীল" },
+57: { en: "Concatenate", bn: "সংযুক্ত,যুক্তকরণ,সংলগ্ন" },
+58: { en: "Temptation", bn: "প্রলোভন,লালসা,আকর্ষণ" },
+59: { en: "Deleterious", bn: "ক্ষতিকর,অপকারী,ধ্বংসাত্মক" },
+60: { en: "Economical", bn: "মিতব্যয়ী,অর্থসাশ্রয়ী,সাশ্রয়ী" },
+61: { en: "Franchise", bn: "অধিকার,স্বত্ব,লাইসেন্স" },
+62: { en: "Extravagant", bn: "অপচয়ী,অযৌক্তিক,অতিরিক্ত" },
+63: { en: "Eulogy", bn: "প্রশংসা,স্তুতি,শ্রদ্ধাঞ্জলি" },
+64: { en: "Castigate", bn: "ভর্ত্সনা,শাস্তি,তিরস্কার" },
+65: { en: "Libel", bn: "মানহানি,অপবাদ,কলঙ্ক" },
+66: { en: "Philanthropist", bn: "দাতব্যকর্মী,মানবহিতৈষী,দানশীল" },
+67: { en: "Diatribe", bn: "তিরস্কার,নিন্দা,ভর্ত্সনা" },
+68: { en: "Dreary", bn: "বিরক্তিকর,মনমরা,বিষণ্ন" },
+69: { en: "Magnificent", bn: "দৃষ্টিনন্দন,চমৎকার,জাঁকজমকপূর্ণ" },
+70: { en: "Scarcity", bn: "অভাব,দুর্লভতা,অনটন" },
+71: { en: "Abundance", bn: "প্রাচুর্য,বহুলতা,অতিরিক্ত" },
+72: { en: "Conscientious", bn: "বিবেকবান,সতর্ক,অধ্যবসায়ী" },
+73: { en: "Profuse", bn: "প্রচুর,অতিরিক্ত,উদার" },
+74: { en: "Mediocre", bn: "গড়পড়তা,মাঝারি,অসাধারণ নয়" },
+75: { en: "Rectify", bn: "সংশোধন,শোধরানো,সঠিককরণ" },
+76: { en: "Plethora", bn: "অতিরিক্ত,প্রাচুর্য,বহুলতা" },
+77: { en: "Terse", bn: "সংক্ষিপ্ত,ছোট,অল্পকথা" },
+78: { en: "Clemency", bn: "দয়া,ক্ষমাশীলতা,করুণা" },
+79: { en: "Inveterate", bn: "অভ্যাসগত,দীর্ঘস্থায়ী,বদ্ধমূল" },
+80: { en: "Divulge", bn: "প্রকাশ,ফাঁস,জানানো" },
+81: { en: "Laconic", bn: "অল্পকথন,সংক্ষিপ্ত,স্বল্পভাষী" },
+82: { en: "Loquacious", bn: "বাচাল,বহুকথন,বাকপটু" },
+83: { en: "Abjure", bn: "ত্যাগ,শপথপূর্বক বর্জন,অস্বীকার" },
+84: { en: "Accretion", bn: "বৃদ্ধি,সংযোজন,বর্ধন" },
+85: { en: "Effrontery", bn: "ধৃষ্টতা,বেহায়াপনা,অভদ্রতা" },
+86: { en: "Etiquette", bn: "আচার-ব্যবহার,শিষ্টাচার,নিয়মনীতি" },
+87: { en: "Attire", bn: "পোশাক,বস্ত্র,পরিধান" },
+88: { en: "Obdurate", bn: "একগুঁয়ে,অসহিষ্ণু,নির্দয়" },
+89: { en: "Platitude", bn: "চিরাচরিত কথা,গতানুগতিক,সাধারণ উক্তি" },
+90: { en: "Synchronous", bn: "একসময়ে,সমলয়,একযোগে" },
+91: { en: "Corroborate", bn: "সমর্থন,প্রমাণিত,সত্যতা প্রদান" },
+92: { en: "Hyperbole", bn: "অতিশয়োক্তি,অতিরঞ্জন,বাড়িয়ে বলা" },
+93: { en: "Exemplary", bn: "উদাহরণীয়,অনুকরণীয়,শ্রেষ্ঠ" },
+94: { en: "Candid", bn: "সরাসরি,খোলামেলা,সৎ" },
+95: { en: "Animosity", bn: "বিদ্বেষ,শত্রুতা,বিরাগ" },
+96: { en: "Feral", bn: "অসভ্য,বন্য,অসংস্কৃত" },
+97: { en: "Sanguine", bn: "আশাবাদী,আনন্দিত,আত্মবিশ্বাসী" },
+98: { en: "Yielding", bn: "নমনীয়,সহজে বশীভূত,অনুগত" },
+99: { en: "Applaud", bn: "প্রশংসা,তালি,অভিনন্দন" },
+100: { en: "Taciturn", bn: "স্বল্পভাষী,অল্পকথন,চুপচাপ" },
+101: { en: "Parsimonious", bn: "কৃপণ,মিতব্যয়ী,অল্পব্যয়ী" },
+102: { en: "Quiescent", bn: "নিষ্ক্রিয়,স্থির,শান্ত" },
+103: { en: "Reprimand", bn: "ভর্ত্সনা,তিরস্কার,গালমন্দ" },
+104: { en: "Ravenous", bn: "ক্ষুধার্ত,লোভী,অতৃপ্ত" },
+105: { en: "Squalor", bn: "অপবিত্রতা,দারিদ্র্য,অপরিচ্ছন্নতা" },
+106: { en: "Impediment", bn: "বাধা,অবশিষ্ট,প্রতিবন্ধকতা" },
+107: { en: "Triumph", bn: "বিজয়,সাফল্য,জয়যাত্রা" },
+108: { en: "Acquiesce", bn: "সম্মতি,নীরবে মেনে নেওয়া,রাজি হওয়া" },
+109: { en: "Elongate", bn: "প্রসারিত,লম্বা করা,প্রসারিত করা" },
+110: { en: "Shrewd", bn: "চতুর,কৌশলী,তীক্ষ্ণবুদ্ধি" },
+111: { en: "Assent", bn: "সম্মতি,রাজি,সমর্থন" },
+112: { en: "Aggravate", bn: "খারাপ করা,বাড়িয়ে তোলা,উত্তেজিত করা" },
+113: { en: "Categorical", bn: "সুস্পষ্ট,নির্দিষ্ট,অবশ্য" },
+114: { en: "Requisite", bn: "প্রয়োজনীয়,অত্যাবশ্যক,আবশ্যকীয়" },
+115: { en: "Acute", bn: "তীক্ষ্ণ,তীব্র,গুরুতর" },
+116: { en: "Grueling", bn: "কঠিন,ক্লান্তিকর,শ্রমসাধ্য" },
+117: { en: "Perfidy", bn: "বিশ্বাসঘাতকতা,প্রতারণা,অবিশ্বাস" },
+118: { en: "Commence", bn: "শুরু,আরম্ভ,প্রারম্ভ" },
+119: { en: "Obtuse", bn: "স্থূলবুদ্ধি,বোঝার অক্ষম,ভোঁতা" },
+120: { en: "Pivotal", bn: "গুরুত্বপূর্ণ,কেন্দ্রীয়,মূল" },
+121: { en: "Blithe", bn: "আনন্দিত,উল্লাসিত,উদাসীন" },
+122: { en: "Indignant", bn: "ক্ষুব্ধ,অসন্তুষ্ট,অসন্তোষপূর্ণ" },
+123: { en: "Insipid", bn: "নীরস,স্বাদহীন,একঘেয়ে" },
+124: { en: "Zenith", bn: "শীর্ষবিন্দু,চূড়া,সর্বোচ্চ" },
+125: { en: "Nimble", bn: "দ্রুতগতি,চটপটে,চঞ্চল" },
+126: { en: "Impute", bn: "আরোপ করা,দোষ দেওয়া,অভিযোগ" },
+127: { en: "Genial", bn: "অমায়িক,সদয়,প্রফুল্ল" },
+128: { en: "Exigent", bn: "তীব্র প্রয়োজনীয়,অত্যাবশ্যক,দাবিদার" },
+129: { en: "Assertive", bn: "দৃঢ়প্রতিজ্ঞ,আত্মবিশ্বাসী,অবিচল" },
+130: { en: "Belligerent", bn: "যুদ্ধরত,আক্রমণাত্মক,যোদ্ধা" },
+131: { en: "Forsake", bn: "ত্যাগ,বর্জন,ছেড়ে যাওয়া" },
+132: { en: "Atrocious", bn: "ভয়াবহ,নিষ্ঠুর,জঘন্য" },
+133: { en: "Arid", bn: "শুষ্ক,অনুর্বর,অনুরস" },
+134: { en: "Defective", bn: "ত্রুটিপূর্ণ,অপূর্ণাঙ্গ,অসঠিক" },
+135: { en: "Devise", bn: "উদ্ভাবন,পরিকল্পনা,কৌশল" },
+136: { en: "Bustle", bn: "কোলাহল,হইচই,ব্যস্ততা" },
+137: { en: "Importune", bn: "জিদ করা,উপদ্রব করা,অনবরত অনুরোধ" },
+138: { en: "Salient", bn: "প্রধান,উল্লেখযোগ্য,প্রাধান্যপূর্ণ" },
+139: { en: "Elucidate", bn: "ব্যাখ্যা,সুস্পষ্ট করা,খুলে বলা" },
+140: { en: "Meager", bn: "অপ্রতুল,স্বল্প,অল্পমাত্রা" },
+141: { en: "Anomaly", bn: "অস্বাভাবিকতা,বিচ্যুতি,অসঙ্গতি" },
+142: { en: "Epilogue", bn: "সমাপ্তি ভাষণ,উপসংহার,শেষ অধ্যায়" },
+143: { en: "Rescind", bn: "বাতিল করা,রদ করা,নিরস্ত" },
+144: { en: "Abysmal", bn: "ভয়াবহ,ভীষণ,অতল" },
+145: { en: "Impoverished", bn: "দরিদ্র,অভাবী,অধঃপতিত" },
+146: { en: "Flout", bn: "উপহাস,অমান্য,তাচ্ছিল্য" },
+147: { en: "Ceaseless", bn: "অবিরাম,অবিরত,অবিচ্ছিন্ন" },
+148: { en: "Concur", bn: "একমত,সহমত,সম্মত হওয়া" },
+149: { en: "Fierce", bn: "ভয়ঙ্কর,হিংস্র,প্রচণ্ড" },
+150: { en: "Heyday", bn: "স্বর্ণযুগ,উজ্জ্বল সময়,সমৃদ্ধি" },
+151: { en: "Opaque", bn: "অপার্থক্য,অস্পষ্ট,অপ্রকাশ্য" },
+152: { en: "Prior", bn: "আগের,পূর্ববর্তী,প্রাথমিক" },
+153: { en: "Viable", bn: "কার্যকর,বাস্তবায়নযোগ্য,সক্ষম" },
+154: { en: "Ardent", bn: "উত্তেজিত,উদ্দীপ্ত,প্রীতিময়" },
+155: { en: "Conceal", bn: "লুকানো,গোপন করা,অদৃশ্য করা" },
+156: { en: "Redoubtable", bn: "ভয়ঙ্কর,উদার,প্রভাবশালী" },
+157: { en: "Despicable", bn: "ঘৃণ্য,দরিদ্র,অবমাননীয়" },
+158: { en: "Inflate", bn: "ফুলানো,বর্ধিত,উচ্চমূল্যায়ন" },
+159: { en: "Complaisance", bn: "সৌহার্দ্য,মিলনসাধকতা,সহমত" },
+160: { en: "Quell", bn: "দমন,নিষ্প্রাণ করা,নিয়ন্ত্রণ করা" },
+161: { en: "Indigenous", bn: "স্থানীয়,মৌলিক,স্বদেশী" },
+162: { en: "Impervious", bn: "অপ্রবেশ্য,অসহিষ্ণু,অপ্রভাবিত" },
+163: { en: "Yearn", bn: "আকাঙ্ক্ষা,লালসা,উৎসুকতা" },
+164: { en: "Plead", bn: "দাবি করা,অনুনয়,বিনীতভাবে বলার চেষ্টা" },
+165: { en: "Knave", bn: "চাটুকার,দুষ্টু,অমর্যাদাকর ব্যক্তি" },
+166: { en: "Abeyance", bn: "অস্থায়ী নিলম্বন,প্রলম্বিত অবস্থা,বিচল" },
+167: { en: "Abstemious", bn: "মিতব্যয়ী,সংযমী,উপবৃত্তি" },
+168: { en: "Abscond", bn: "পলায়ন,ফেরতাহীনভাবে চলে যাওয়া,গোপন হওয়া" },
+169: { en: "Alacrity", bn: "উৎসাহ,চটপট,প্রস্তুত মনোভাব" },
+170: { en: "Attenuate", bn: "ক্ষীণ করা,সঙ্কুচিত,হ্রাস করা" },
+171: { en: "Amalgamate", bn: "একত্রিত করা,মিশ্রণ,একীকরণ" },
+172: { en: "Ambivalence", bn: "বিচলতা,দ্বিমুখিতা,অস্পষ্ট মনোভাব" },
+173: { en: "Ameliorate", bn: "উন্নত করা,সংশোধন,উপশম করা" },
+174: { en: "Analogous", bn: "সদৃশ,সমতুল্য,তুলনাযোগ্য" },
+175: { en: "Propitiate", bn: "প্রসন্ন করা,মুক্তি লাভ করা,প্রশমিত করা" },
+176: { en: "Apprise", bn: "অবহিত করা,জানানো,সচেতন করা" },
+177: { en: "Approbation", bn: "সম্মতি,প্রশংসা,অনুমোদন" },
+178: { en: "Arduous", bn: "কঠিন,শ্রমসাধ্য,পরিশ্রমপূর্ণ" },
+179: { en: "Ascetic", bn: "সংযমী,তপস্বী,বিধিবদ্ধ জীবনযাপী" },
+180: { en: "Assiduous", bn: "পরিশ্রমী,অধ্যবসায়ী,মনোযোগী" },
+181: { en: "Banal", bn: "নীরস,সাধারণ,সাধারণমতো" },
+182: { en: "Bolster", bn: "সমর্থন,উদ্দীপনা,শক্তিশালী করা" },
+183: { en: "Bombastic", bn: "অতিশয়োক্তিপূর্ণ,বড়লোকমনা,বড়াইপূর্ণ" },
+184: { en: "Boorish", bn: "অশিষ্ট,অসভ্য,মৌলিক" },
+185: { en: "Capricious", bn: "চঞ্চল,হঠকারি,পরিবর্তনশীল" },
+186: { en: "Caustic", bn: "কটুক্তিপূর্ণ,বিদ্রুপপূর্ণ,দাহ্য" },
+187: { en: "Chicanery", bn: "কৌশল,প্রপঞ্চ,ধোঁকাবাজি" },
+188: { en: "Coagulate", bn: "ঘন করা,জমাট বাঁধা,শক্ত করা" },
+189: { en: "Cogent", bn: "প্রভাবশালী,বক্তব্যযোগ্য,দৃঢ়" },
+190: { en: "Coherent", bn: "সঙ্গতিপূর্ণ,সংযোজিত,বোধগম্য" },
+191: { en: "Commensurate", bn: "সমান,সাপেক্ষ,যথোপযুক্ত" },
+192: { en: "Condone", bn: "ক্ষমা করা,উপেক্ষা করা,দূরীকরণ" },
+193: { en: "Confound", bn: "বিভ্রান্ত করা,হতবুদ্ধি করা,প্রশ্নাতীত করা" },
+194: { en: "Connoisseur", bn: "বিশেষজ্ঞ,জ্ঞাত ব্যক্তি,রসিক" },
+195: { en: "Contrite", bn: "অত্যন্ত দুঃখিত,পশ্চাত্তাপী,অনুতপ্ত" },
+196: { en: "Converge", bn: "একত্রিত হওয়া,সংকীর্ণ হওয়া,মিলিত হওয়া" },
+197: { en: "Convoluted", bn: "জটিল,গোচরী,পাচকৃত" },
+198: { en: "Craven", bn: "ভীতু,কুণ্ঠিত,দৃঢ় নয়" },
+199: { en: "Daunt", bn: "ভয় দেখানো,হতাশ করা,সঙ্কোচ সৃষ্টি করা" },
+200: { en: "Decorum", bn: "শালীনতা,ভদ্রতা,আচার-ব্যবহার" },
+201: { en: "Deference", bn: "শ্রদ্ধা,সম্মান,বিনয়" },
+202: { en: "Delineate", bn: "চিত্রায়ন করা,বর্ণনা করা,রেখাঙ্কন করা" },
+203: { en: "Denigrate", bn: "অপমান করা,হীন করা,নিন্দা করা" },
+204: { en: "Facetious", bn: "হাস্যরসপূর্ণ,ঠাট্টা,উদ্ভট" },
+205: { en: "Derivative", bn: "উৎপন্ন,অসাধারণ নয়,অলঙ্ঘনীয়" },
+206: { en: "Desiccate", bn: "শুকানো,নির্জীব করা,নিরামিষ করা" },
+207: { en: "Desultory", bn: "অব্যবস্থিত,বিপর্যস্ত,অনিয়মিত" },
+208: { en: "Deterrent", bn: "বাধা,নিষেধক,প্রতিরোধ" },
+209: { en: "Invective", bn: "নিন্দা,অপবাদ,কটুক্তি" },
+210: { en: "Dichotomy", bn: "দ্বিধা,বিভাজন,দ্বৈততা" },
+211: { en: "Diffidence", bn: "সংকোচ,সঙ্কোচী মনোভাব,অনিশ্চয়তা" },
+212: { en: "Diffuse", bn: "প্রসারিত,বিক্ষিপ্ত,ছড়িয়ে দেওয়া" },
+213: { en: "Discerning", bn: "দূরদর্শী,বিচক্ষণ,সচেতন" },
+214: { en: "Dissonance", bn: "অসামঞ্জস্য,বৈপরীত্য,বিভেদ" },
+215: { en: "Discrete", bn: "স্বতন্ত্র,পৃথক,অলক্ষ্য" },
+216: { en: "Dissemble", bn: "প্রতারণা করা,ছদ্মবেশধারণ করা,গোপন করা" },
+217: { en: "Disseminate", bn: "বিস্তার করা,প্রচার,বিড়ম্বিত করা" },
+218: { en: "Dissolution", bn: "বিয়োগ,অবসান,ধ্বংস" },
+219: { en: "Distend", bn: "ফুলানো,বর্ধিত,বিস্তারিত করা" },
+220: { en: "Divest", bn: "হত্যা করা,বর্জন করা,অপসারণ করা" },
+221: { en: "Dogmatic", bn: "কঠোর মতবাদী,সিদ্ধান্তমূলক,অপরিবর্তনীয়" },
+222: { en: "Dormant", bn: "নিঃশব্দ,অক্রিয়,ঘুমন্ত" },
+223: { en: "Dupe", bn: "প্রতারণা করা,ধোঁকা দেওয়া,ভুল বোঝানো" },
+224: { en: "Eclectic", bn: "বিচক্ষণ,বিচ্ছিন্ন,বিভিন্ন উৎসের" },
+225: { en: "Embellish", bn: "সজ্জিত করা,সুন্দর করা,সাজানো" },
+226: { en: "Emulate", bn: "অনুকরণ করা,প্রতিদ্বন্দ্বিতা করা,সদৃশ হওয়া" },
+227: { en: "Endemic", bn: "স্থানীয়,স্বদেশী,নিয়মিত" },
+228: { en: "Enervate", bn: "শক্তি কমানো,হতাশ করা,দুর্বল করা" },
+229: { en: "Engender", bn: "উৎপন্ন করা,সৃষ্টি করা,জন্ম দেত্তয়া" },
+230: { en: "Equivocate", bn: "দ্ব্যর্থতা প্রকাশ করা,অস্পষ্টভাবে বলা,মিথ্যাবাদিতা" },
+231: { en: "Erudite", bn: "জ্ঞানী,পণ্ডিত,বিদ্বান" },
+232: { en: "Esoteric", bn: "গূঢ়,অন্তর্গত,গোপন" },
+233: { en: "Exculpate", bn: "দোষমুক্ত করা,শাস্তিমুক্ত করা,স্বাভাবিক করা" },
+234: { en: "Facilitate", bn: "সহজ করা,সহায়তা করা,সহজতর করা" },
+235: { en: "Fawning", bn: "চাটুকার,অতি প্রশংসা,দাসীমনস্কতা" },
+236: { en: "Felicitous", bn: "উপযুক্ত,সুন্দর,সফল" },
+237: { en: "Fervor", bn: "উদ্দীপনা,উত্সাহ,উত্তেজনা" },
+238: { en: "Lassitude", bn: "ক্লান্তি,অবসন্নতা,অবসন্ন চেতনা" },
+239: { en: "Fledgling", bn: "নবাগত,নবশিক্ষিত,নবপ্রবীণ" },
+240: { en: "Foment", bn: "উসকে তোলা,উত্তেজিত করা,উদ্দীপনা" },
+241: { en: "Forestall", bn: "প্রতিরোধ করা,আগে নেয়া,প্রাথমিক পদক্ষেপ" },
+242: { en: "Futile", bn: "অকার্যকর,অপ্রয়োজনীয়,ব্যর্থ" },
+243: { en: "Refute", bn: "প্রতিবাদ,খণ্ডন,অস্বীকার" },
+244: { en: "Goad", bn: "উসকে দেওয়া,প্ররোচিত করা,প্ররোচনা" },
+245: { en: "Gregarious", bn: "সামাজিক,মিলনসার,সহজ মিশনীয়" },
+246: { en: "Maverick", bn: "স্বতন্ত্র,বিপরীতমুখী,প্রতিবাদী" },
+247: { en: "Impair", bn: "ক্ষতিগ্রস্ত করা,হ্রাস করা,নষ্ট করা" },
+248: { en: "Phlegmatic", bn: "অসংবেদনশীল,শান্ত,উদাসীন" },
+249: { en: "Implacable", bn: "অপরিমেয়,অনমনীয়,নিষ্ঠুর" },
+250: { en: "Implicit", bn: "অপরোক্ষ,অবিহিত,অবশিষ্ট" },
+251: { en: "Inadvertently", bn: "অজান্তে,অবচেতনভাবে,অবিচ্ছিন্নভাবে" },
+252: { en: "Inchoate", bn: "আদি,অপূর্ণ,প্রাথমিক" },
+253: { en: "Indigence", bn: "দারিদ্র্য,অভাব,অসহায়তা" },
+254: { en: "Indolent", bn: "অলস,আলস্যপরায়ণ,অকর্মী" },
+255: { en: "Propensity", bn: "প্রবণতা,ঝোঁক,প্রকৃতি" },
+256: { en: "Insinuate", bn: "ভাষ্য ছড়ানো,সঙ্কেত দেওয়া,প্রকাশ করা" },
+257: { en: "Insularity", bn: "দ্বীপের অবস্থান,সীমাবদ্ধতা,অন্তর্বাসিতা" },
+258: { en: "Inundate", bn: "প্রলয় ঘটানো,বন্যা করা,ভরাট করা" },
+259: { en: "Inured", bn: "অভ্যস্ত,প্রশিক্ষিত,সহনশীল" },
+260: { en: "Irascible", bn: "রূক্ষ,ক্রোধপ্রবণ,বিরক্তিমূলক" },
+261: { en: "Irresolute", bn: "অনির্ধারিত,সঙ্কোচী,অস্থির" },
+262: { en: "Levee", bn: "প্রতিবাঁধ,উঁচু বাঁধ,প্রস্ফুটিত নদীতীর" },
+263: { en: "Levity", bn: "হালকাতা,হাস্যরস,উদাসীনতা" },
+264: { en: "Lucid", bn: "স্পষ্ট,বোধগম্য,সুস্পষ্ট" },
+265: { en: "Malingerer", bn: "অসুস্থ ভানকারী,অকর্মী,কৌশলী" },
+266: { en: "Mendacious", bn: "মিথ্যা,কপট,বানোয়াট" },
+267: { en: "Metamorphosis", bn: "রূপান্তর,পরিবর্তন,উত্থান" },
+268: { en: "Meticulous", bn: "পরিশ্রমী,সতর্ক,খুঁতখুঁতে" },
+269: { en: "Neophyte", bn: "নবাগত,নবশিক্ষিত,নবীন" },
+270: { en: "Obviate", bn: "প্রতিরোধ করা,প্রয়োজন দূর করা,নিরসন করা" },
+271: { en: "Occlude", bn: "বন্ধ করা,অবরোধ করা,রোধ করা" },
+272: { en: "Officious", bn: "হস্তক্ষেপকারী,অতিপ্রবণ,জরুরি নয় এমন সহায়ক" },
+273: { en: "Opprobrious", bn: "অপমানজনক,নিন্দাজনক,কঠোর" },
+274: { en: "Oscillate", bn: "দোলায়মান হওয়া,সঞ্চলিত হওয়া,কম্পিত হওয়া" },
+275: { en: "Ostentatious", bn: "প্রদর্শনীমূলক,দৃষ্টিকটু,অতিভাসমান" },
+276: { en: "Paragon", bn: "উদাহরণ,মাইলফলক,চমৎকার আদর্শ" },
+277: { en: "Partisan", bn: "পক্ষপাতে থাকা,ভক্ত,অনুগত" },
+278: { en: "Pedantic", bn: "শিক্ষকেন্দ্রিক,শিক্ষাবিদসুলভ,নির্দিষ্টপন্থী" },
+279: { en: "Pervasive", bn: "ব্যাপক,প্রচুর,প্রসারিত" },
+280: { en: "Plummet", bn: "নিম্নগামী হওয়া,পতন,গুরুত্বপূর্ণভাবে কমা" },
+281: { en: "Preamble", bn: "ভূমিকা,উদ্বোধনী,প্রস্তাবনা" },
+282: { en: "Precarious", bn: "অস্থিতিশীল,সংকটপূর্ণ,ঝুঁকিপূর্ণ" },
+283: { en: "Precipitate", bn: "হঠাৎ,ত্বরিত,পতন ঘটানো" },
+284: { en: "Precursor", bn: "পূর্বসূরী,সংकेत,পূর্বপ্রদর্শক" },
+285: { en: "Presumptuous", bn: "অহঙ্কারী,অসৌজন্যপূর্ণ,অবাধ্য" },
+286: { en: "Pristine", bn: "অদ্বিতীয়,মৌলিক,শুদ্ধ" },
+287: { en: "Probity", bn: "নিষ্ঠা,সততা,নৈতিকতা" },
+288: { en: "Prodigal", bn: "অপব্যয়ী,অলস,প্রচুর ব্যয়কারী" },
+289: { en: "Profound", bn: "গভীর,দূরদর্শী,বিস্তৃত" },
+290: { en: "Proliferate", bn: "বৃদ্ধি করা,প্রচুর বৃদ্ধি,বিস্তৃত হওয়া" },
+291: { en: "Proscribe", bn: "নিষিদ্ধ করা,প্রতিবন্ধকতা আরোপ,বর্জন করা" },
+292: { en: "Recant", bn: "প্রত্যাহার করা,অস্বীকার করা,পশ্চাত্তাপ করা" },
+293: { en: "Relegate", bn: "পদক্ষেপে নামানো,স্থানান্তর করা,পিছনে রাখা" },
+294: { en: "Reprobate", bn: "অপকর্মী,দুর্নীতিবাজ,অনৈতিক ব্যক্তি" },
+295: { en: "Resolution", bn: "সঙ্কল্প,সমাধান,দৃঢ়তা" },
+296: { en: "Reticent", bn: "মিতভাষী,নীরব,সংযমী" },
+297: { en: "Reverent", bn: "শ্রদ্ধাসূচক,ভক্তিপূর্ণ,ভদ্র" },
+298: { en: "Sage", bn: "জ্ঞানি,পণ্ডিত,সতর্ক" },
+299: { en: "Salubrious", bn: "সুস্থকর,উপকারী,স্বাস্থ্যকর" },
+300: { en: "Sanction", bn: "অনুমোদন,অনুমতি,শাস্তি" },
+301: { en: "Satiate", bn: "সন্তুষ্ট করা,পর্যাপ্ত,পরিপূর্ণ" },
+302: { en: "Saturate", bn: "সন্তুষ্ট করা,ভেজানো,পূর্ণ করা" },
+303: { en: "Savor", bn: "রস,রুচি উপভোগ করা,স্বাদ নেওয়া" },
+304: { en: "Shard", bn: "খণ্ড,টুকরা,ভগ্নাংশ" },
+305: { en: "Solicitous", bn: "উদাসীন,অতিশয় যত্নশীল,পরোক্ষ" },
+306: { en: "Soporific", bn: "ঘুমপানকারী,নিদ্রাজনক,উদাসীন" },
+307: { en: "Specious", bn: "মিথ্যা,প্রতারণামূলক,ভ্রমমূলক" },
+308: { en: "Stint", bn: "সীমিত করা,পরিমাণ নির্ধারণ,সংযম" },
+309: { en: "Stipulate", bn: "শর্ত আরোপ করা,নির্ধারণ করা,বিধিবদ্ধ করা" },
+310: { en: "Stolid", bn: "অসংবেদনশীল,নীরব,ধীর" },
+311: { en: "Strut", bn: "গর্বের সাথে চলা,সমর্থন,দাঁড়ানো" },
+312: { en: "Subpoena", bn: "আইনি ডাকা,নথি প্রত্যাশা,আদেশ" },
+313: { en: "Subside", bn: "শিথিল হওয়া,কমানো,প্রশমিত করা" },
+314: { en: "Substantiate", bn: "প্রমাণ করা,স্থিতিশীল করা,প্রমাণিত করা" },
+315: { en: "Supersede", bn: "প্রতিস্থাপন করা,প্রাচীন হওয়া,অধিকার করা" },
+316: { en: "Supposition", bn: "অনুমান,ধারণা,উপলব্ধি" },
+317: { en: "Tangential", bn: "পার্শ্ববর্তী,অসঙ্গত,প্রসঙ্গবর্জিত" },
+318: { en: "Tirade", bn: "প্রবাহ,নিন্দার বক্তৃতা,দীর্ঘ বক্তৃতা" },
+319: { en: "Tortuous", bn: "পৃথক,জটিল,বাঁকা" },
+320: { en: "Truculence", bn: "ক্রুদ্ধতা,উগ্রতা,হিংসাত্মকতা" },
+321: { en: "Vacillate", bn: "অস্থির হওয়া,দ্বিধা করা,সঙ্কোচী" },
+322: { en: "Veracious", bn: "সত্যনিষ্ঠ,বিশ্বাসযোগ্য,সত্যবান" },
+323: { en: "Viscous", bn: "গোলমাল,ঘন,আঠালো" },
+324: { en: "Vituperate", bn: "নিন্দা করা,অপবাদ দেওয়া,কটাক্ষ করা" },
+325: { en: "Volatile", bn: "উদ্বায়ী,অস্থির,স্ফীতিমূলক" },
+326: { en: "Wary", bn: "সতর্ক,চতুর,সজাগ" },
+327: { en: "Welter", bn: "উদ্ধেলন,উচ্ছ্বাস,গোলমাল" },
+328: { en: "Whimsical", bn: "অদ্ভুত,খেয়ালী,বিচিত্র" },
+329: { en: "Zealot", bn: "উদ্দীপক,অতি উত্সাহী,পাগল অনুগত" },
+330: { en: "Docile", bn: "শৃঙ্খলাবদ্ধ,বিনয়ী,সহজে শিখতে সক্ষম" },
+331: { en: "Aberrant", bn: "বিপথগামী,অস্বাভাবিক,অপ্রচলিত" },
+332: { en: "Admonish", bn: "উপদেশ দেওয়া,সতর্ক করা,নিন্দা করা" },
+333: { en: "Aggregate", bn: "মোট,সমষ্টি,সমাহার" },
+334: { en: "Alleviate", bn: "শান্ত করা,কমানো,উদ্দীপনা কমানো" },
+335: { en: "Anachronism", bn: "কালবৈষম্য,অপ্রাসঙ্গিকতা,কালক্রমে অসঙ্গতি" },
+336: { en: "Anarchy", bn: "অরাজকতা,বিনাশ,শাসনহীনতা" },
+337: { en: "Appease", bn: "শান্ত করা,প্রসন্ন করা,সমাধান করা" },
+338: { en: "Artless", bn: "সহজ,সরাসরি,প্রাকৃতিক" },
+339: { en: "Assuage", bn: "শান্ত করা,হ্রাস করা,উদ্দীপনা কমানো" },
+340: { en: "Belie", bn: "প্রতারণা করা,মিথ্যা দেখানো,ভ্রান্তি প্রকাশ করা" },
+341: { en: "Beneficent", bn: "দয়া,উপকারী,সৎ" },
+342: { en: "Burnish", bn: "পলিশ করা,উজ্জ্বল করা,মসৃণ করা" },
+343: { en: "Buttress", bn: "সমর্থন,উপযুক্ত সহায়ক,বাহ্যিক সাপোর্ট" },
+344: { en: "Catalyst", bn: "উদ্দীপক,উদ্দীপক পদার্থ,উত্সাহকারী" },
+345: { en: "Coda", bn: "সমাপ্তি,উপসংহার,উপসংহারের অংশ" },
+346: { en: "Compendium", bn: "সারসংক্ষেপ,সারাংশ,সংক্ষিপ্তবিবরণ" },
+347: { en: "Complaisant", bn: "সহযোগী,সৌজন্যপূর্ণ,বিনয়ী" },
+348: { en: "Compliant", bn: "অনুগত,সম্মত,বিনয়ী" },
+349: { en: "Conciliatory", bn: "সতর্ক,মধ্যস্থকারী,সন্তোষজনক" },
+350: { en: "Contention", bn: "বিবাদ,দাবি,সংঘর্ষ" },
+351: { en: "Conundrum", bn: "ধাঁধা,জটিল সমস্যা,কঠিন প্রশ্ন" },
+352: { en: "Default", bn: "ডিফল্ট,অপরাধ,অবহেলা" },
+353: { en: "Deride", bn: "বিদ্রূপ করা,হাস্যকর করা,তুচ্ছ করা" },
+354: { en: "Digression", bn: "পথভ্রষ্টতা,বিষয় পরিবর্তন,অপ্রাসঙ্গিকতা" },
+355: { en: "Dirge", bn: "শোকগীতি,শোকসংগীত,অন্ত্যেষ্টি গান" },
+356: { en: "Disabuse", bn: "মিথ্যা ধারণা দূর করা,প্রশান্ত করা,সত্য প্রকাশ করা" },
+357: { en: "Discordant", bn: "বিরোধপূর্ণ,অসঙ্গত,বেমানান" },
+358: { en: "Discrepancy", bn: "অসামঞ্জস্য,ভিন্নতা,বিরোধ" },
+359: { en: "Disingenuous", bn: "ছদ্মবেশী,মিথ্যাবাদী,প্রকৃত নয় এমন" },
+360: { en: "Disinterested", bn: "নিরপেক্ষ,উদাসীন,স্বার্থহীন" },
+361: { en: "Disparage", bn: "হতাশ করা,অবজ্ঞা করা,নিন্দা করা" },
+362: { en: "Disparate", bn: "বিভিন্ন,অসামঞ্জস্যপূর্ণ,বিভক্ত" },
+363: { en: "Distill", bn: "গুঁড়ো করা,পরিশোধন করা,সংক্ষিপ্ত করা" },
+364: { en: "Diverge", bn: "বিভক্ত হওয়া,পথ ভিন্ন করা,প্রভেদ করা" },
+365: { en: "Ebullient", bn: "উচ্ছল,প্রফুল্ল,উদ্দীপক" },
+366: { en: "Efficacy", bn: "কার্যকারিতা,দক্ষতা,প্রভাব" },
+367: { en: "Empirical", bn: "প্রায়োগিক,অভিজ্ঞতাভিত্তিক,পরীক্ষামূলক" },
+368: { en: "Equanimity", bn: "শান্তি,সমানচেতনা,স্থিতিশীলতা" },
+369: { en: "Exacerbate", bn: "খারাপ করা,প্রতিকূল করা,উদ্বেগ বৃদ্ধি করা" },
+370: { en: "Extrapolation", bn: "অনুমান,বিশ্লেষণ,প্রসারণ" },
+371: { en: "Fallacious", bn: "মিথ্যা,ভ্রান্ত,প্রবঞ্চনামূলক" },
+372: { en: "Fatuous", bn: "মূর্খ,বোকা,অস্মার্ট" },
+373: { en: "Flagrant", bn: "স্পষ্ট,বিপজ্জনক,ভয়ঙ্কর" },
+374: { en: "Gainsay", bn: "অস্বীকার করা,প্রত্যাখ্যান করা,বিরোধ করা" },
+375: { en: "Garrulous", bn: "বকবক,বাকচাতুরীপূর্ণ,বহুভাষী" },
+376: { en: "Gouge", bn: "খোঁড়া,ছেঁড়া,অবৈধভাবে নেওয়া" },
+377: { en: "Grandiloquent", bn: "বড়বড় কথা বলা,আলঙ্কৃত,গর্বপূর্ণ" },
+378: { en: "Guileless", bn: "নির্দোষ,কৌশলবিহীন,সরাসরি" },
+379: { en: "Gullible", bn: "ভরসাযোগ্য,বিশ্বাসী,সহজে প্রতারিত" },
+380: { en: "Harangue", bn: "দীর্ঘ বক্তৃতা,উদ্বুদ্ধকরণ,নিন্দা বক্তৃতা" },
+381: { en: "Iconoclastic", bn: "প্রচলিত ভাঙা,চিত্রভঙ্গকারী,প্রচলিত ধর্মবিরোধী" },
+382: { en: "Idolatry", bn: "পূজাপ্রাণ,অন্ধভক্তি,মূর্তিপূজা" },
+383: { en: "Immutable", bn: "অপরিবর্তনীয়,অচল,স্থির" },
+384: { en: "Impassive", bn: "উদাসীন,নীরব,নিঃসংবেদনশীল" },
+385: { en: "Impermeable", bn: "অপ্রবেশযোগ্য,অসেঁচনযোগ্য,বন্ধ" },
+386: { en: "Imperturbable", bn: "অস্থিরহীন,শান্ত,অলস" },
+387: { en: "Implode", bn: "অভ্যন্তরীণভাবে ধ্বংস করা,ভেতর থেকে ধসানো,সঙ্কুচিত হওয়া" },
+388: { en: "Incongruity", bn: "বেমানান,অসমঞ্জস্য,অপ্রাসঙ্গিকতা" },
+389: { en: "Incorporate", bn: "একীভূত করা,সংযোজন করা,মিশ্রিত করা" },
+390: { en: "Inert", bn: "নিষ্ক্রিয়,কর্মহীন,অচল" },
+391: { en: "Ingenuous", bn: "সরাসরি,সত,নির্দোষ" },
+392: { en: "Inherent", bn: "অন্তর্নিহিত,স্বাভাবিক,প্রকৃতিগত" },
+393: { en: "Itinerary", bn: "ভ্রমণপথ,পর্যটনসূচি,পথনির্দেশ" },
+394: { en: "Latent", bn: "লুকানো,অদৃশ্য,সংগৃহীত" },
+395: { en: "Malleable", bn: "নমনীয়,সহজে আকৃতির,শিল্পনিষ্ঠ" },
+396: { en: "Misanthrope", bn: "মানুষঘৃণী,অসামাজিক,অন্তর্মুখী" },
+397: { en: "Mollify", bn: "শান্ত করা,মৃদু করা,শীতল করা" },
+398: { en: "Morose", bn: "উদাস,মলিন,দ্বিধাগ্রস্ত" },
+399: { en: "Mundane", bn: "পৃথিবীভিত্তিক,সাধারণ,দৈনন্দিন" },
+400: { en: "Negate", bn: "বাতিল করা,অস্বীকার করা,প্রতিবন্ধকতা সৃষ্টি করা" },
+401: { en: "Obsequious", bn: "অতিশয় অনুগত,চাপানো,চাপলু" },
+402: { en: "Onerous", bn: "ভারী,কঠিন,দায়িত্বপূর্ণ" },
+403: { en: "Opprobrium", bn: "অপমান,লাঞ্ছনা,ঘৃণা" },
+404: { en: "Paucity", bn: "অভাব,সংকীর্ণতা,অল্পতা" },
+405: { en: "Penury", bn: "দারিদ্র্য,কষ্ট,অভাব" },
+406: { en: "Perennial", bn: "চিরস্থায়ী,দীর্ঘস্থায়ী,বারবার ঘটে এমন" },
+407: { en: "Perfunctory", bn: "আংশিক,অপেক্ষাকৃত,সতর্কতা বিহীন" },
+408: { en: "Permeable", bn: "প্রবেশযোগ্য,ছিদ্রপূর্ণ,সঁচনযোগ্য" },
+409: { en: "Piety", bn: "ধর্মভক্তি,ভক্তি,সাধুতা" },
+410: { en: "Placate", bn: "শান্ত করা,প্রশমিত করা,মৃদু করা" },
+411: { en: "Porous", bn: "ছিদ্রযুক্ত,ছিদ্রপূর্ণ,প্রবাহযোগ্য" },
+412: { en: "Prevaricate", bn: "মিথ্যা বলা,বাকপ্রবঞ্চনা,ভুল বোঝানো" },
+413: { en: "Propriety", bn: "শিষ্টাচার,সৌজন্য,নৈতিকতা" },
+414: { en: "Pungent", bn: "তীব্র,চাটপटा,কটুম্বী" },
+415: { en: "Qualified", bn: "যোগ্য,সীমাবদ্ধ,প্রশিক্ষিত" },
+416: { en: "Quibble", bn: "তুচ্ছ বক্তব্য,উপেক্ষা,ছোটখাটো বিতর্ক" },
+417: { en: "Rarefied", bn: "শ্রেষ্ঠ,বিরল,উচ্চস্তরের" },
+418: { en: "Recluse", bn: "অলস্যপ্রিয়,একাকী,সংরক্ষক" },
+419: { en: "Refractory", bn: "অবাধ্য,প্রতিহত,অপরিবর্তনীয়" },
+420: { en: "Reproach", bn: "অভিযোগ,নিন্দা,অপমান" },
+421: { en: "Repudiate", bn: "অস্বীকার করা,বর্জন করা,প্রত্যাখ্যান করা" },
+422: { en: "Resolve", bn: "সমাধান করা,প্রতিজ্ঞা,দৃঢ় সংকল্প" },
+423: { en: "Secrete", bn: "স্রাব করা,গোপন করা,লুকানো" },
+424: { en: "Skeptic", bn: "সন্দেহবাদী,বিশ্বাসী নয় এমন,সন্দেহপ্রবণ" },
+425: { en: "Striated", bn: "রেখাযুক্ত,ধারাযুক্ত,মার্কযুক্ত" },
+426: { en: "Torpor", bn: "উদাসীনতা,অচলতা,নিস্তেজতা" },
+427: { en: "Aberration", bn: "অসামঞ্জস্য,প্রবঞ্চনা,বিকৃতি" },
+428: { en: "Abstain", bn: "বিরত থাকা,পরিহার করা,সংযম করা" },
+429: { en: "Abstruse", bn: "গূঢ়,দুর্বোধ্য,জটিল" },
+430: { en: "Adamant", bn: "দৃঢ়,অপরিবর্তনীয়,অবিচল" },
+431: { en: "Admonitory", bn: "সতর্ককারী,উপদেশমূলক,হুঁশিয়ারী" },
+432: { en: "Aesthete", bn: "সৌন্দর্যপ্রিয়,সুন্দরবোধশীল,কলা প্রেমী" },
+433: { en: "Aesthetic", bn: "সৌন্দর্যবোধসম্পন্ন,শিল্পমুখী,কলা সম্পর্কিত" },
+434: { en: "Ambiguous", bn: "অস্পষ্ট,দ্ব্যর্থবোধক,সন্দেহজনক" },
+435: { en: "Ambivalent", bn: "দ্ব্যর্থবোধক,দ্বিচারক,সংকটপূর্ণ" },
+436: { en: "Amenable", bn: "অবাধ্য নয়,মেনে চলনীয়,প্রতিক্রিয়াশীল" },
+437: { en: "Amorphous", bn: "আকৃতি বিহীন,অস্পষ্ট,নির্দিষ্ট নয় এমন" },
+438: { en: "Anomalous", bn: "বিপরীত,অসামঞ্জস্য,বিচিত্র" },
+439: { en: "Antipathy", bn: "ঘৃণা,বিরোধিতা,বিদ্বেষ" },
+440: { en: "Antithetical", bn: "বিরোধী,বিপরীত,বিরোধপূর্ণ" },
+441: { en: "Apathetic", bn: "উদাসীন,অমনোযোগী,নির্বিকার" },
+442: { en: "Apocryphal", bn: "ভ্রান্ত,কল্পিত,সন্দেহজনক" },
+443: { en: "Arbitrary", bn: "যৌক্তিক নয়,স্বেচ্ছাচারী,অবাধ্য" },
+444: { en: "Arcane", bn: "গূঢ়,গোপন,অজানা" },
+445: { en: "Artful", bn: "চতুর,দক্ষ,কৌশলী" },
+446: { en: "Askance", bn: "সন্দেহভাজনভাবে,অবহেলাপূর্ণ,নিন্দাপূর্ণভাবে" },
+447: { en: "Audacious", bn: "সাহসী,নির্ভীক,দুঃসাহসী" },
+448: { en: "Audacity", bn: "সাহস,দুঃসাহস,নির্ভীকতা" },
+449: { en: "Austere", bn: "কঠোর,সরল,সংযমী" },
+450: { en: "Avaricious", bn: "লালায়িত,লোভী,অত্যাধিক লোভী" },
+451: { en: "Banality", bn: "সাধারণতা,সাধারণ বিষয়,অমূল্যতা" },
+452: { en: "Betray", bn: "প্রতারণা করা,ধোঁকা দেওয়া,দ্রোহ করা" },
+453: { en: "Blatant", bn: "স্পষ্ট,অবাধ্য,উদ্ভট" },
+454: { en: "Brazen", bn: "নির্লজ্জ,অবাধ্য,উজ্জ্বল" },
+455: { en: "Bucolic", bn: "গ্রাম্য,প্রাকৃতিক,কৃষিপ্রধান" },
+456: { en: "Bumbling", bn: "অসঙ্গঠিত,ভুলভ্রান্ত,অদক্ষ" },
+457: { en: "Calumny", bn: "নিন্দা,মিথ্যা অভিযোগ,প্রতারণা" },
+458: { en: "Chastise", bn: "শাস্তি দেওয়া,নিন্দা করা,সত্যাসত্য দেখানো" },
+459: { en: "Chortle", bn: "হাসি,উচ্ছ্বাসপূর্ণ হাসি,ফুলঝুল হাসি" },
+460: { en: "Circumscribe", bn: "সীমাবদ্ধ করা,পরিধি নির্ধারণ করা,নিয়ন্ত্রণ করা" }
+
+    };
+
+    const keys = Object.keys(wordList).map(Number); 
+    let currentIndex = 0;
+
+    const numberEl = document.getElementById("number");
+    const wordEl = document.getElementById("word");
+    const translationEl = document.getElementById("translation");
+    const inputEl = document.getElementById("inputNumber");
+
+    function showWord(animationOut, animationIn) {
+      const num = keys[currentIndex];
+      const word = wordList[num];
+
+      // Animate out
+      if (animationOut) {
+        wordEl.classList.add(animationOut);
+        translationEl.classList.add(animationOut);
+      }
+
+      setTimeout(() => {
+        numberEl.textContent = `${num} / ${keys.length}`;
+        wordEl.textContent = word.en;
+        translationEl.textContent = word.bn;
+
+        // Reset classes
+        wordEl.className = "word";
+        translationEl.className = "translation";
+
+        if (animationIn) {
+          wordEl.classList.add(animationIn);
+          translationEl.classList.add(animationIn);
+
+          setTimeout(() => {
+            wordEl.className = "word active";
+            translationEl.className = "translation active";
+          }, 40);
+        } else {
+          wordEl.classList.add("active");
+          translationEl.classList.add("active");
+        }
+      }, animationOut ? 300 : 0);
     }
 
-    .toggle-btn:hover {
-      background: #5a52d4;
-    }
+    // Auto-update when typing number
+    inputEl.addEventListener("input", () => {
+      const num = parseInt(inputEl.value);
+      if (wordList[num]) {
+        currentIndex = keys.indexOf(num);
+        showWord();
+      }
+    });
 
-    /* Light mode */
-    body.light {
-      background: var(--bg-light);
-      color: var(--text-light);
-    }
-    body.light .container {
-      background: var(--card-light);
-      color: var(--text-light);
-    }
+    // Tap navigation
+    document.body.addEventListener("click", (e) => {
+      if (e.target.tagName === "INPUT") return;
 
-    /* Dark mode */
-    body.dark {
-      background: var(--bg-dark);
-      color: var(--text-dark);
-    }
-    body.dark .container {
-      background: var(--card-dark);
+      const mid = window.innerWidth / 2;
+      if (e.clientX < mid) {
+        currentIndex = (currentIndex - 1 + keys.length) % keys.length;
+        showWord("slide-out-right", "slide-in-left");
+      } else {
+        currentIndex = (currentIndex + 1) % keys.length;
+        showWord("slide-out-left", "slide-in-right");
+      }
+    });
+
+    // Swipe navigation
+    let touchStartX = 0, touchStartY = 0;
+    document.body.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].clientX;
+      touchStartY = e.changedTouches[0].clientY;
+    });
+
+    document.body.addEventListener("touchend", (e) => {
+      const touchEndX = e.changedTouches[0].clientX;
+      const touchEndY = e.changedTouches[0].clientY;
+      const diffX = touchEndX - touchStartX;
+      const diffY = touchEndY - touchStartY;
+
+      if (Math.abs(diffX) > Math.abs(diffY)) {
+        // Horizontal swipe
+        if (Math.abs(diffX) > 50) {
+          if (diffX > 0) {
+            currentIndex = (currentIndex - 1 + keys.length) % keys.length;
+            showWord("slide-out-right", "slide-in-left");
+          } else {
+            currentIndex = (currentIndex + 1) % keys.length;
+            showWord("slide-out-left", "slide-in-right");
+          }
+        }
+      } else {
+        // Vertical swipe
+        if (Math.abs(diffY) > 50) {
+          if (diffY > 0) {
+            currentIndex = (currentIndex - 1 + keys.length) % keys.length;
+            showWord("slide-out-down", "slide-in-up");
+          } else {
+            currentIndex = (currentIndex + 1) % keys.length;
+            showWord("slide-out-up", "slide-in-down");
+          }
+        }
+      }
+    });
+
+    showWord();
+  </script>
+</body>
+</html>      background: var(--card-dark);
       color: var(--text-dark);
     }
 
