@@ -2,67 +2,77 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Word Explorer</title>
   <style>
-    body {
-      margin: 0;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      background: #111; /* Night mode default */
-      font-family: 'Segoe UI', sans-serif;
-      color: #f5f5f5;
-      cursor: pointer;
-      overflow: hidden; /* prevent scroll bounce */
-    }
-    .container {
-      text-align: center;
-      max-width: 85%;
-      position: relative;
-    }
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;  /* 🔹 Align items at top */
+    align-items: center;
+    background: #111; /* Night mode */
+    font-family: 'Segoe UI', sans-serif;
+    color: #f5f5f5;
+    cursor: pointer;
+    overflow: hidden; /* prevent scroll bounce */
+    transition: background 0.4s ease;
+    padding-top: 30px; /* 🔹 Add top spacing */
+  }
+  .container {
+    text-align: center;
+    max-width: 90%;
+    position: relative;
+    padding: 0 10px;
+  }
     .word, .translation {
       transition: transform 0.4s ease, opacity 0.4s ease;
+      word-wrap: break-word;
     }
     .word {
-      font-size: 3rem;
+      font-size: 5rem;  /* Bigger for visibility */
       font-weight: bold;
-      margin-bottom: 15px;
+      margin-bottom: 20px;
       letter-spacing: 2px;
       color: #6c63ff;
     }
     .translation {
-      font-size: 2rem;
-      opacity: 0.9;
+      font-size: 2.5rem; /* Bigger for mobile + desktop */
+      opacity: 0.95;
+      margin-bottom: 20px;
     }
     .number {
-      font-size: 1rem;
-      margin-bottom: 10px;
-      opacity: 0.6;
+      font-size: 2rem;
+      margin-bottom: 15px;
+      opacity: 0.7;
     }
     .input-box {
       margin-top: 25px;
       display: flex;
       justify-content: center;
+      width: 100%;
     }
     input {
-      padding: 10px;
-      font-size: 1rem;
-      border-radius: 8px;
+      padding: 12px;
+      font-size: 1.8rem; /* Much bigger */
+      border-radius: 10px;
       border: none;
       outline: none;
-      width: 140px;
+      width: 200px;
       text-align: center;
     }
     .hint {
       position: absolute;
-      bottom: 15px;
-      font-size: 0.85rem;
-      opacity: 0.4;
+      bottom: 20px;
+      font-size: 1.2rem;
+      opacity: 0.5;
       user-select: none;
+      text-align: center;
+      width: 100%;
     }
-    /* Page flip animations */
+
+    /* Animations */
     .slide-out-left { transform: translateX(-100%); opacity: 0; }
     .slide-out-right { transform: translateX(100%); opacity: 0; }
     .slide-in-left { transform: translateX(-100%); opacity: 0; }
@@ -72,6 +82,22 @@
     .slide-in-up { transform: translateY(-100%); opacity: 0; }
     .slide-in-down { transform: translateY(100%); opacity: 0; }
     .active { transform: translate(0,0); opacity: 1; }
+
+/* Responsive - keep English big, Bengali smaller */
+@media (max-width: 768px) {
+  .word { font-size: 4rem; }
+  .translation { font-size: 2.3rem; }  /* 🔹 slightly smaller */
+  .number { font-size: 1.5rem; }
+  input { font-size: 1.5rem; width: 180px; }
+}
+
+@media (max-width: 480px) {
+  .word { font-size: 3.5rem; }
+  .translation { font-size: 2rem; }  /* 🔹 smaller on phones */
+  .number { font-size: 1.2rem; }
+  input { font-size: 1.3rem; width: 160px; }
+  .hint { font-size: 1rem; }
+}
   </style>
 </head>
 <body>
@@ -85,7 +111,7 @@
     <input type="number" id="inputNumber" placeholder="Enter number">
   </div>
 
-  <div class="hint">(Tap/Swipe ⬅➡ for next/prev, ⬆⬇ also works)</div>
+  <div class="hint">(Swipe ⬅➡ for next/prev, ⬆⬇ also works)</div>
 
   <script>
     const wordList = {
@@ -564,7 +590,6 @@
       const num = keys[currentIndex];
       const word = wordList[num];
 
-      // Animate out
       if (animationOut) {
         wordEl.classList.add(animationOut);
         translationEl.classList.add(animationOut);
@@ -575,7 +600,6 @@
         wordEl.textContent = word.en;
         translationEl.textContent = word.bn;
 
-        // Reset classes
         wordEl.className = "word";
         translationEl.className = "translation";
 
@@ -594,7 +618,6 @@
       }, animationOut ? 300 : 0);
     }
 
-    // Auto-update when typing number
     inputEl.addEventListener("input", () => {
       const num = parseInt(inputEl.value);
       if (wordList[num]) {
@@ -603,10 +626,8 @@
       }
     });
 
-    // Tap navigation
     document.body.addEventListener("click", (e) => {
       if (e.target.tagName === "INPUT") return;
-
       const mid = window.innerWidth / 2;
       if (e.clientX < mid) {
         currentIndex = (currentIndex - 1 + keys.length) % keys.length;
@@ -617,7 +638,6 @@
       }
     });
 
-    // Swipe navigation
     let touchStartX = 0, touchStartY = 0;
     document.body.addEventListener("touchstart", (e) => {
       touchStartX = e.changedTouches[0].clientX;
@@ -631,7 +651,6 @@
       const diffY = touchEndY - touchStartY;
 
       if (Math.abs(diffX) > Math.abs(diffY)) {
-        // Horizontal swipe
         if (Math.abs(diffX) > 50) {
           if (diffX > 0) {
             currentIndex = (currentIndex - 1 + keys.length) % keys.length;
@@ -642,7 +661,6 @@
           }
         }
       } else {
-        // Vertical swipe
         if (Math.abs(diffY) > 50) {
           if (diffY > 0) {
             currentIndex = (currentIndex - 1 + keys.length) % keys.length;
