@@ -1,106 +1,220 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Word Explorer</title>
   <style>
-  body {
-    margin: 0;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;  /* 🔹 Align items at top */
-    align-items: center;
-    background: #111; /* Night mode */
-    font-family: 'Segoe UI', sans-serif;
-    color: #f5f5f5;
-    cursor: pointer;
-    overflow: hidden; /* prevent scroll bounce */
-    transition: background 0.4s ease;
-    padding-top: 30px; /* 🔹 Add top spacing */
-  }
-  .container {
-    text-align: center;
-    max-width: 90%;
-    position: relative;
-    padding: 0 10px;
-  }
+
+    /* ── Theme Variables ─────────────────────────────── */
+    :root[data-theme="dark"] {
+      --bg:           #111111;
+      --surface:      #1a1a1a;
+      --word-color:   #7c6fff;
+      --text:         #f0f0f0;
+      --subtext:      rgba(240,240,240,0.65);
+      --number:       rgba(240,240,240,0.45);
+      --input-bg:     #222222;
+      --input-text:   #f0f0f0;
+      --input-border: #3a3a3a;
+      --input-focus:  #7c6fff;
+      --toggle-bg:    #2a2a2a;
+      --toggle-border:#3d3d3d;
+      --toggle-icon:  '☀️';
+    }
+
+    :root[data-theme="light"] {
+      --bg:           #f4f3ff;
+      --surface:      #ffffff;
+      --word-color:   #4f46e5;
+      --text:         #1a1a2e;
+      --subtext:      rgba(26,26,46,0.72);
+      --number:       rgba(26,26,46,0.42);
+      --input-bg:     #ffffff;
+      --input-text:   #1a1a2e;
+      --input-border: #c7c4f0;
+      --input-focus:  #4f46e5;
+      --toggle-bg:    #e8e7ff;
+      --toggle-border:#c7c4f0;
+      --toggle-icon:  '🌙';
+    }
+
+    /* ── Base ────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      background: var(--bg);
+      font-family: 'Segoe UI', sans-serif;
+      color: var(--text);
+      cursor: pointer;
+      overflow: hidden;
+      padding-top: 30px;
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    /* ── Theme Toggle Button ─────────────────────────── */
+    #themeToggle {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px 7px 10px;
+      border-radius: 50px;
+      border: 1.5px solid var(--toggle-border);
+      background: var(--toggle-bg);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.3s, border-color 0.3s, color 0.3s, box-shadow 0.2s;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #themeToggle:hover {
+      box-shadow: 0 0 0 3px var(--input-focus);
+      opacity: 0.9;
+    }
+
+    #themeToggle .toggle-icon {
+      font-size: 1.05rem;
+      line-height: 1;
+      transition: transform 0.4s ease;
+    }
+
+    #themeToggle:active .toggle-icon {
+      transform: rotate(20deg) scale(1.2);
+    }
+
+    #themeToggle .toggle-label {
+      font-size: 0.78rem;
+      opacity: 0.85;
+    }
+
+    /* ── Main Container ──────────────────────────────── */
+    .container {
+      text-align: center;
+      max-width: 90%;
+      position: relative;
+      padding: 0 10px;
+    }
+
     .word, .translation {
       transition: transform 0.4s ease, opacity 0.4s ease;
       word-wrap: break-word;
     }
+
     .word {
-      font-size: 5rem;  /* Bigger for visibility */
+      font-size: 5rem;
       font-weight: bold;
       margin-bottom: 20px;
       letter-spacing: 2px;
-      color: #6c63ff;
+      color: var(--word-color);
+      transition: color 0.35s ease, transform 0.4s ease, opacity 0.4s ease;
     }
+
     .translation {
-      font-size: 2.5rem; /* Bigger for mobile + desktop */
-      opacity: 0.95;
+      font-size: 2.5rem;
+      color: var(--subtext);
       margin-bottom: 20px;
+      transition: color 0.35s ease, transform 0.4s ease, opacity 0.4s ease;
     }
+
     .number {
       font-size: 2rem;
       margin-bottom: 15px;
-      opacity: 0.7;
+      color: var(--number);
+      transition: color 0.35s ease;
     }
+
+    /* ── Input ───────────────────────────────────────── */
     .input-box {
       margin-top: 25px;
       display: flex;
       justify-content: center;
       width: 100%;
     }
+
     input {
       padding: 12px;
-      font-size: 1.8rem; /* Much bigger */
+      font-size: 1.8rem;
       border-radius: 10px;
-      border: none;
+      border: 1.5px solid var(--input-border);
       outline: none;
       width: 200px;
       text-align: center;
+      background: var(--input-bg);
+      color: var(--input-text);
+      transition: background 0.3s, border-color 0.3s, color 0.3s, box-shadow 0.2s;
+      cursor: text;
     }
+
+    input:focus {
+      border-color: var(--input-focus);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--input-focus) 25%, transparent);
+    }
+
+    /* ── Hint ────────────────────────────────────────── */
     .hint {
       position: absolute;
       bottom: 20px;
       font-size: 1.2rem;
-      opacity: 0.5;
+      color: var(--number);
       user-select: none;
       text-align: center;
       width: 100%;
+      transition: color 0.35s ease;
     }
 
-    /* Animations */
-    .slide-out-left { transform: translateX(-100%); opacity: 0; }
-    .slide-out-right { transform: translateX(100%); opacity: 0; }
-    .slide-in-left { transform: translateX(-100%); opacity: 0; }
-    .slide-in-right { transform: translateX(100%); opacity: 0; }
-    .slide-out-up { transform: translateY(-100%); opacity: 0; }
-    .slide-out-down { transform: translateY(100%); opacity: 0; }
-    .slide-in-up { transform: translateY(-100%); opacity: 0; }
-    .slide-in-down { transform: translateY(100%); opacity: 0; }
-    .active { transform: translate(0,0); opacity: 1; }
+    /* ── Slide Animations ────────────────────────────── */
+    .slide-out-left  { transform: translateX(-100%); opacity: 0; }
+    .slide-out-right { transform: translateX(100%);  opacity: 0; }
+    .slide-in-left   { transform: translateX(-100%); opacity: 0; }
+    .slide-in-right  { transform: translateX(100%);  opacity: 0; }
+    .slide-out-up    { transform: translateY(-100%); opacity: 0; }
+    .slide-out-down  { transform: translateY(100%);  opacity: 0; }
+    .slide-in-up     { transform: translateY(-100%); opacity: 0; }
+    .slide-in-down   { transform: translateY(100%);  opacity: 0; }
+    .active          { transform: translate(0,0);    opacity: 1; }
 
-/* Responsive - keep English big, Bengali smaller */
-@media (max-width: 768px) {
-  .word { font-size: 4rem; }
-  .translation { font-size: 2.3rem; }  /* 🔹 slightly smaller */
-  .number { font-size: 1.5rem; }
-  input { font-size: 1.5rem; width: 180px; }
-}
+    /* ── Responsive ──────────────────────────────────── */
+    @media (max-width: 768px) {
+      .word        { font-size: 4rem; }
+      .translation { font-size: 2.3rem; }
+      .number      { font-size: 1.5rem; }
+      input        { font-size: 1.5rem; width: 180px; }
+    }
 
-@media (max-width: 480px) {
-  .word { font-size: 3.5rem; }
-  .translation { font-size: 2rem; }  /* 🔹 smaller on phones */
-  .number { font-size: 1.2rem; }
-  input { font-size: 1.3rem; width: 160px; }
-  .hint { font-size: 1rem; }
-}
+    @media (max-width: 480px) {
+      .word        { font-size: 3.5rem; }
+      .translation { font-size: 2rem; }
+      .number      { font-size: 1.2rem; }
+      input        { font-size: 1.3rem; width: 160px; }
+      .hint        { font-size: 1rem; }
+      #themeToggle .toggle-label { display: none; }
+      #themeToggle { padding: 7px 10px; }
+    }
   </style>
 </head>
 <body>
+
+  <!-- Theme Toggle -->
+  <button id="themeToggle" title="Toggle theme" onclick="toggleTheme()">
+    <span class="toggle-icon" id="toggleIcon">☀️</span>
+    <span class="toggle-label" id="toggleLabel">Day Mode</span>
+  </button>
+
   <div class="container">
     <div class="number" id="number"></div>
     <div class="word active" id="word"></div>
@@ -114,6 +228,7 @@
   <div class="hint">(Swipe ⬅➡ for next/prev, ⬆⬇ also works)</div>
 
   <script>
+    /* ── Word Data ───────────────────────────────────── */
     const wordList = {
       1: { en: "Brusque", bn: "অভদ্র,অসভ্য,খারাপ" },
 2: { en: "Stringent", bn: "কঠোর,কড়া,কঠিন" },
@@ -578,16 +693,44 @@
 
     };
 
-    const keys = Object.keys(wordList).map(Number); 
+    /* ── Theme System ────────────────────────────────── */
+    const html        = document.documentElement;
+    const toggleBtn   = document.getElementById("themeToggle");
+    const toggleIcon  = document.getElementById("toggleIcon");
+    const toggleLabel = document.getElementById("toggleLabel");
+
+    function applyTheme(theme) {
+      html.setAttribute("data-theme", theme);
+      if (theme === "dark") {
+        toggleIcon.textContent  = "☀️";
+        toggleLabel.textContent = "Day Mode";
+      } else {
+        toggleIcon.textContent  = "🌙";
+        toggleLabel.textContent = "Night Mode";
+      }
+      localStorage.setItem("we-theme", theme);
+    }
+
+    function toggleTheme() {
+      const current = html.getAttribute("data-theme");
+      applyTheme(current === "dark" ? "light" : "dark");
+    }
+
+    // Restore saved preference on load
+    const saved = localStorage.getItem("we-theme");
+    if (saved) applyTheme(saved);
+
+    /* ── Vocab Logic ─────────────────────────────────── */
+    const keys    = Object.keys(wordList).map(Number);
     let currentIndex = 0;
 
-    const numberEl = document.getElementById("number");
-    const wordEl = document.getElementById("word");
+    const numberEl      = document.getElementById("number");
+    const wordEl        = document.getElementById("word");
     const translationEl = document.getElementById("translation");
-    const inputEl = document.getElementById("inputNumber");
+    const inputEl       = document.getElementById("inputNumber");
 
     function showWord(animationOut, animationIn) {
-      const num = keys[currentIndex];
+      const num  = keys[currentIndex];
       const word = wordList[num];
 
       if (animationOut) {
@@ -597,18 +740,17 @@
 
       setTimeout(() => {
         numberEl.textContent = `${num} / ${keys.length}`;
-        wordEl.textContent = word.en;
+        wordEl.textContent   = word.en;
         translationEl.textContent = word.bn;
 
-        wordEl.className = "word";
+        wordEl.className        = "word";
         translationEl.className = "translation";
 
         if (animationIn) {
           wordEl.classList.add(animationIn);
           translationEl.classList.add(animationIn);
-
           setTimeout(() => {
-            wordEl.className = "word active";
+            wordEl.className        = "word active";
             translationEl.className = "translation active";
           }, 40);
         } else {
@@ -627,7 +769,7 @@
     });
 
     document.body.addEventListener("click", (e) => {
-      if (e.target.tagName === "INPUT") return;
+      if (e.target.tagName === "INPUT" || e.target.closest("#themeToggle")) return;
       const mid = window.innerWidth / 2;
       if (e.clientX < mid) {
         currentIndex = (currentIndex - 1 + keys.length) % keys.length;
@@ -645,10 +787,11 @@
     });
 
     document.body.addEventListener("touchend", (e) => {
+      if (e.target.closest("#themeToggle")) return;
       const touchEndX = e.changedTouches[0].clientX;
       const touchEndY = e.changedTouches[0].clientY;
-      const diffX = touchEndX - touchStartX;
-      const diffY = touchEndY - touchStartY;
+      const diffX     = touchEndX - touchStartX;
+      const diffY     = touchEndY - touchStartY;
 
       if (Math.abs(diffX) > Math.abs(diffY)) {
         if (Math.abs(diffX) > 50) {
